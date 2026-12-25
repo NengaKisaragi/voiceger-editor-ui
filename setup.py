@@ -1,6 +1,6 @@
 """voiceger-editor-ui 初回セットアップ（Voicegerの仮想環境のPythonで実行する）
 
-1. Voiceger Editor 0.1.1 を入れる（入っていなければ）
+1. 必要なライブラリを入れる（requirements.txt。入っていなければ）
 2. 環境チェック
 3. Voicegerずんだもん音源利用規約への同意（本人が agree と入力した場合のみ記録）
 
@@ -9,34 +9,48 @@ setup.bat / setup.command / setup.sh から呼ばれます。
 
 from __future__ import annotations
 
+import importlib.metadata as md
 import subprocess
 import sys
+from pathlib import Path
 
-VERSION = "0.1.1"
+HERE = Path(__file__).resolve().parent
+REQUIREMENTS = HERE / "requirements.txt"
 TERMS_URL = "https://zunko.jp/con_ongen_kiyaku.html"
-RUN_EDITOR = "import sys; from voiceger_editor.entrypoint import main; sys.exit(main())"
 
 
 def editor(*args: str) -> int:
-    return subprocess.call([sys.executable, "-c", RUN_EDITOR, *args])
+    return subprocess.call([sys.executable, str(HERE / "editor.py"), *args])
 
 
 def say(msg: str = "") -> None:
     print(msg, flush=True)
 
 
-def step1_install() -> bool:
-    try:
-        import importlib.metadata as md
+def missing_requirements() -> list[str]:
+    missing = []
+    for line in REQUIREMENTS.read_text(encoding="utf-8").splitlines():
+        spec, _, marker = line.partition("#")[0].partition(";")
+        if not spec.strip() or ("win32" in marker and sys.platform != "win32"):
+            continue
+        name, version = spec.strip().split("==")
+        try:
+            installed = md.version(name)
+        except md.PackageNotFoundError:
+            installed = None
+        if installed != version:
+            missing.append(spec.strip())
+    return missing
 
-        if md.version("voiceger-editor") == VERSION and md.version("fastapi"):
-            say(f"[1/3] Voiceger Editor {VERSION} は導入済みです。")
-            return True
-    except Exception:
-        pass
-    say(f"[1/3] Voiceger Editor {VERSION} をインストールします（インターネット接続が必要）...")
+
+def step1_install() -> bool:
+    missing = missing_requirements()
+    if not missing:
+        say("[1/3] 必要なライブラリは導入済みです。")
+        return True
+    say(f"[1/3] ライブラリをインストールします（インターネット接続が必要）: {', '.join(missing)}")
     code = subprocess.call(
-        [sys.executable, "-m", "pip", "install", f"voiceger-editor[api,tui]=={VERSION}"]
+        [sys.executable, "-m", "pip", "install", "-r", str(REQUIREMENTS)]
     )
     if code != 0:
         say("インストールに失敗しました。上のメッセージを確認してください。")
