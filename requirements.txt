@@ -1,0 +1,8 @@
+# 同梱の voiceger_editor 0.2.0（voiceger_editor/）が必要とするもの。
+# 版は voiceger-editor 0.2.0 の pyproject.toml（基本 + api + tui）と同じ。
+numpy==1.23.4
+pydantic==2.11.4
+fastapi==0.112.1
+uvicorn==0.34.2
+soundfile==0.13.1
+windows-curses==2.4.2; sys_platform == "win32"
