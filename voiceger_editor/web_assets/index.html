@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f6f7f6">
+  <title>Voiceger Editor — Mobile Web</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <button type="button" id="header-batch" class="brand brand-home" aria-label="Batch List">
+        <span class="brand-symbol" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand-name">Voiceger Editor</span>
+      </button>
+      <nav id="global-nav" class="global-nav" aria-label="メインメニュー" hidden>
+        <button type="button" id="header-dictionary" class="header-action">辞書</button>
+        <button type="button" id="header-session" class="header-action">設定</button>
+      </nav>
+    </header>
+    <main>
+      <p id="feedback" class="feedback" role="status" aria-live="polite" hidden></p>
+      <button type="button" id="retry-connection" class="item-link" hidden>再試行</button>
+
+      <section id="view-connect" class="screen" aria-labelledby="connect-title">
+        <div class="screen-heading">
+          
+          <h2 id="connect-title" tabindex="-1">Voiceger Editorに接続</h2>
+          <p class="supporting">アクセストークンを入力するとBatch Listが開きます。トークンは保存されません。</p>
+        </div>
+        <form id="auth-form" class="field-stack">
+          <label for="web-token">Webアクセストークン</label>
+          <input id="web-token" type="password" minlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="サーバーのアクセストークン">
+          <button type="submit" id="connect-button" class="primary-button">接続する</button>
+        </form>
+        <p id="auth-status" class="help-text" role="status" aria-live="polite">未接続</p>
+        <p class="help-text">サーバー再起動後は作業中のBatchが失われます。</p>
+      </section>
+
+      <section id="view-list" class="screen" aria-labelledby="batch-title" hidden>
+        <div class="section-top batch-summary">
+          <div class="batch-heading">
+            <h2 id="batch-title" tabindex="-1">Batch List</h2>
+            <span id="batch-count" class="counter" hidden>0件</span>
+          </div>
+          <button type="button" id="open-add" class="batch-add-action">＋ Caption追加</button>
+        </div>
+        <div class="list-toolbar">
+          <div class="batch-menu-wrap">
+            <button type="button" id="open-batch-menu" class="reorder-toggle" aria-expanded="false" aria-controls="batch-menu" aria-label="Batchファイル">ファイル</button>
+            <div id="batch-menu" class="batch-menu" hidden>
+              <button type="button" id="recipe-open-read">読み込む</button>
+              <button type="button" id="recipe-open-save">保存</button>
+            </div>
+          </div>
+          <button type="button" id="toggle-reorder" class="reorder-toggle" aria-pressed="false">並べ替え</button>
+          <button type="button" id="toggle-delete" class="reorder-toggle" aria-pressed="false">削除</button>
+        </div>
+        <p id="reorder-help" class="help-text compact-note" hidden>ハンドルをドラッグして移動できます。</p>
+        <div id="batch-progress-panel" class="batch-progress-panel" role="status" aria-live="polite" hidden>
+          <div class="batch-progress-heading"><strong>一括生成中</strong><span id="batch-progress-total"></span></div>
+          <progress id="batch-progress-bar" max="1" value="0"></progress>
+          <div class="batch-progress-heading"><span id="batch-progress-item"></span>
+            <button type="button" id="cancel-batch">キャンセル</button></div>
+        </div>
+        <ol id="caption-list" class="caption-list" aria-label="Caption一覧"></ol>
+        <div id="empty-state" class="empty-state">
+          <p>Captionはまだありません。</p>
+          
+        </div>
+        <div class="sticky-action batch-actions" id="add-action">
+          <p class="batch-generation-summary"><strong id="batch-included-count">0件を選択中</strong><span>音声をまとめて生成</span></p>
+          <button type="button" id="generate-batch" class="primary-button">一括生成</button>
+        </div>
+        <div class="sticky-action" id="delete-action" hidden>
+          <button type="button" id="delete-selected" class="danger-button full-button" disabled>0件を削除</button>
+        </div>
+      </section>
+
+      <section id="view-recipe" class="screen" aria-labelledby="recipe-title" hidden>
+        <button type="button" id="recipe-back" class="back-button">← Batch List</button>
+        <div class="screen-heading">
+          <h2 id="recipe-title" tabindex="-1">ファイル</h2>
+        </div>
+        <div id="recipe-read-panel" hidden>
+          <p class="field-title">保存済みBatch</p>
+          <p id="recipe-empty" class="help-text" hidden>読み込めるBatchファイルはありません。</p>
+          <ul id="recipe-files" class="recipe-files" aria-label="Batchファイル一覧"></ul>
+          <p class="help-text">レシピから生成済みTakeや採用状態は復元されません。</p>
+        </div>
+        <form id="recipe-save-form" class="field-stack" hidden>
+          <label for="recipe-filename">ファイル名</label>
+          <input id="recipe-filename" type="text" value="batch.voiceger.json" maxlength="180" required
+            autocomplete="off" autocapitalize="off" spellcheck="false">
+          <p class="help-text">保存先：Outputフォルダ（ここでは変更不可）。推奨拡張子は .voiceger.json です。</p>
+          <button type="submit" class="primary-button full-button">保存</button>
+        </form>
+      </section>
+
+      <section id="view-add" class="screen" aria-labelledby="add-title" hidden>
+        <button type="button" id="add-back" class="back-button">← 戻る</button>
+        <div class="screen-heading">
+          
+          <h2 id="add-title" tabindex="-1">Captionを追加</h2>
+          <p class="supporting">1行ごとに1件のCaptionになります。空行は無視します。</p>
+        </div>
+        <form id="add-form" class="field-stack">
+          <label for="new-captions">Caption</label>
+          <textarea id="new-captions" rows="7" maxlength="32000" placeholder="こんにちはなのだ！&#10;今日はいい天気なのだ。"></textarea>
+          <button type="submit" class="primary-button full-button">追加</button>
+        </form>
+      </section>
+
+      <section id="view-item" class="screen" aria-labelledby="item-title" hidden>
+        <div class="item-back-row">
+          <button type="button" id="item-back" class="back-button">← Batch List</button>
+          <span id="item-position" class="item-position" aria-label="現在のCaption"></span>
+        </div>
+        <div class="section-top item-titlebar">
+          <h2 id="item-title" tabindex="-1">Caption</h2>
+          <button type="button" id="open-caption-edit" class="item-link">編集</button>
+        </div>
+        <div id="caption-display" class="item-caption">
+          <p id="caption-text" class="item-caption-text"></p>
+        </div>
+        <form id="edit-caption-form" class="field-stack item-inline-form" hidden>
+          <label for="edit-caption">Caption</label>
+          <textarea id="edit-caption" rows="4" maxlength="2000" required></textarea>
+          <div class="button-row">
+            <button type="submit" class="primary-button">保存</button>
+            <button type="button" id="cancel-caption-edit">キャンセル</button>
+          </div>
+        </form>
+        <section id="item-pronunciation" class="item-pronunciation" hidden aria-label="発音">
+          <div class="section-top">
+            <h3>発音</h3>
+            <div class="pronunciation-header-actions">
+              <button type="button" id="reprepare-audio" class="item-link" aria-label="Captionから発音を再解析" hidden><span aria-hidden="true">↻</span> 再解析</button>
+              <button type="button" id="add-section" class="item-link" hidden>＋ 追加</button>
+            </div>
+            <button type="button" id="open-pronunciation" class="item-link" hidden>編集</button>
+          </div>
+          <p id="pronunciation-value" class="pronunciation-value" hidden></p>
+          <div id="pronunciation-sections" class="pronunciation-sections" hidden></div>
+        </section>
+        <div class="item-voice-grid" aria-label="個別の音声設定">
+          <label for="item-style">Style
+            <select id="item-style" aria-label="このCaptionのStyle"></select>
+          </label>
+          <label for="item-speed">Speed
+            <span class="item-speed-value">
+              <input id="item-speed" type="number" inputmode="decimal" min="0" step="0.01" aria-label="このCaptionのSpeed">
+              <span aria-hidden="true">x</span>
+            </span>
+          </label>
+        </div>
+        <p id="item-voice-error" class="field-error" role="alert" hidden></p>
+        <div class="item-quick-actions">
+          <button type="button" id="preview-audio" hidden>▶ Preview</button>
+        </div>
+        <div id="operation-panel" class="operation-panel" hidden>
+          <p id="operation-progress" role="status" aria-live="polite"></p>
+          <button type="button" id="cancel-audio" hidden>キャンセル</button>
+        </div>
+        <button type="button" id="prepare-retry" class="item-link" hidden>発音準備を再試行</button>
+        <section class="item-takes-section" aria-label="音声とTake">
+          <div class="item-takes-heading">
+            <h3>Takes</h3>
+            <span id="take-count-label" class="item-take-count"></span>
+            <button type="button" id="edit-take-count" class="item-link">変更</button>
+            <button type="button" id="open-take-menu" class="item-menu-button" aria-label="Take全体の操作" aria-expanded="false" hidden>⋯</button>
+          </div>
+          <form id="item-takes-form" class="field-stack item-inline-form" hidden>
+            <label for="item-takes-mode">Take数</label>
+            <select id="item-takes-mode">
+              <option value="default">標準Take数を使う</option>
+              <option value="custom">個別に指定</option>
+            </select>
+            <input id="item-takes" type="number" min="1" max="100" step="1" required hidden aria-label="個別Take数">
+            <div class="button-row">
+              <button type="submit" class="primary-button">保存</button>
+              <button type="button" id="cancel-take-count">キャンセル</button>
+            </div>
+          </form>
+
+          <div id="take-menu" class="item-take-menu" hidden>
+            <button type="button" id="regenerate-unaccepted" hidden>未採用Takeを再生成</button>
+            <button type="button" id="clear-takes" hidden>候補をクリア</button>
+          </div>
+          <ol id="take-list" class="take-list" aria-label="生成したTake"></ol>
+          <button type="button" id="generate-audio" class="primary-button full-button" hidden>Takeを生成</button>
+        </section>
+        <div class="item-navigation">
+          <button type="button" id="previous-item">← 前のCaption</button>
+          <button type="button" id="next-item">次のCaption →</button>
+        </div>
+      </section>
+
+      <section id="view-pronunciation" class="screen" aria-labelledby="pronunciation-title" hidden>
+        <button type="button" id="pronunciation-back" class="back-button">← Batch Item</button>
+        <h2 id="pronunciation-title" tabindex="-1">発音編集</h2>
+        <p id="pronunciation-caption" class="pronunciation-caption"></p>
+        <div id="pronunciation-operation-panel" class="operation-panel" hidden>
+          <p id="pronunciation-operation-progress" role="status" aria-live="polite"></p>
+          <button type="button" id="cancel-pronunciation-audio" hidden>キャンセル</button>
+        </div>
+        <form id="pronunciation-form" class="field-stack">
+          <label for="pronunciation-text" id="pronunciation-field-label">発音</label>
+          <textarea id="pronunciation-text" rows="4" maxlength="2000" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+          <div id="pronunciation-assists" class="pronunciation-assists" role="group" aria-label="発音入力アシスト">
+            <button type="button" data-pronunciation-insert="'" aria-label="アクセント記号を挿入">'</button>
+            <button type="button" data-pronunciation-insert="[" aria-label="上昇記号を挿入">[</button>
+            <button type="button" data-pronunciation-insert="]" aria-label="下降記号を挿入">]</button>
+            <button type="button" data-pronunciation-insert=" " aria-label="半角スペースを挿入">空白</button>
+            <button type="button" data-pronunciation-backspace aria-label="バックスペース">⌫</button>
+          </div>
+          <div class="pronunciation-actions">
+            <button type="button" id="preview-pronunciation">▶ Preview</button>
+            <button type="submit" id="apply-pronunciation" class="primary-button">反映</button>
+          </div>
+          <div class="pronunciation-actions-secondary">
+            <button type="button" id="convert-arpabet" hidden>ARPAbetに変換</button>
+            <button type="button" id="reset-pronunciation">リセット</button>
+            <button type="button" id="cancel-pronunciation">キャンセル</button>
+            <button type="button" id="open-dictionary-quick">辞書に登録</button>
+          </div>
+        </form>
+
+        <form id="dictionary-quick-form" class="field-stack dictionary-quick" hidden>
+          <h3>辞書に登録</h3>
+          <label for="dictionary-quick-surface">Surface</label>
+          <input type="text" id="dictionary-quick-surface" maxlength="2000" required>
+          <button type="button" id="dictionary-quick-generate" class="item-link">Surfaceから発音を生成</button>
+          <label for="dictionary-quick-notation">Pronunciation</label>
+          <textarea id="dictionary-quick-notation" rows="3" maxlength="2000"
+            autocomplete="off" autocapitalize="off" spellcheck="false"
+            aria-describedby="dictionary-quick-hint dictionary-quick-error"></textarea>
+          <p id="dictionary-quick-hint" class="help-text" role="status"></p>
+          <button type="button" id="dictionary-quick-preview" class="item-link">▶ Preview</button>
+          <label for="dictionary-quick-type" class="dictionary-quick-ja">品詞</label>
+          <select id="dictionary-quick-type" class="dictionary-quick-ja">
+            <option value="PROPER_NOUN">固有名詞</option><option value="COMMON_NOUN">普通名詞</option>
+            <option value="VERB">動詞</option><option value="ADJECTIVE">形容詞</option>
+            <option value="SUFFIX">接尾辞</option>
+          </select>
+          <label for="dictionary-quick-priority" class="dictionary-quick-ja">優先度</label>
+          <input type="number" id="dictionary-quick-priority" class="dictionary-quick-ja" min="0" max="10" value="5">
+          <p class="help-text">辞書への登録では、Batch Itemの発音・Takeは変更されません。</p>
+          <p id="dictionary-quick-error" class="dictionary-save-error" role="alert" tabindex="-1" hidden></p>
+          <div class="button-row">
+            <button class="primary-button" type="submit">辞書に保存</button>
+            <button type="button" id="dictionary-quick-cancel">キャンセル</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="view-section" class="screen" aria-labelledby="section-title" hidden>
+        <button type="button" id="section-back" class="back-button">← 戻る</button>
+        <h2 id="section-title" tabindex="-1">読み上げ文</h2>
+        <div id="section-operation-panel" class="operation-panel" hidden>
+          <p id="section-operation-progress" role="status" aria-live="polite"></p>
+          <button type="button" id="cancel-section-audio" hidden>キャンセル</button>
+        </div>
+        <form id="section-form" class="field-stack">
+          <fieldset id="section-language-field" class="section-language-choices" hidden>
+            <legend>言語</legend>
+            <label><input type="radio" name="section-language" value="ja" checked> 日本語（JA）</label>
+            <label><input type="radio" name="section-language" value="en"> 英語（EN）</label>
+          </fieldset>
+          <label for="section-text">文章</label>
+          <textarea id="section-text" rows="4" maxlength="2000" autocomplete="off" spellcheck="false"></textarea>
+          <div class="pronunciation-actions">
+            <button type="button" id="preview-section">▶ Preview</button>
+            <button type="submit" id="apply-section" class="primary-button">反映</button>
+          </div>
+          <div class="section-secondary-actions">
+            <button type="button" id="reset-section" hidden>元に戻す</button>
+            <button type="button" id="delete-section" hidden>セクションを削除</button>
+          </div>
+        </form>
+      </section>
+
+
+      <section id="view-dictionary" class="screen" aria-labelledby="dictionary-title" hidden>
+        <button type="button" id="dictionary-back" class="back-button">← 戻る</button>
+        <div class="section-top dictionary-list-header">
+          <h2 id="dictionary-title" tabindex="-1">辞書</h2>
+          <div class="dictionary-header-actions">
+            <button type="button" id="dictionary-add" class="item-link">＋ 単語を追加</button>
+            <button type="button" id="dictionary-manage" class="item-link dictionary-manage-action" aria-label="辞書管理">管理</button>
+          </div>
+        </div>
+        <div class="dictionary-tabs" role="group" aria-label="辞書の言語">
+          <button type="button" id="dictionary-ja" aria-pressed="true">日本語</button>
+          <button type="button" id="dictionary-en" aria-pressed="false">English</button>
+        </div>
+        <div class="field-stack dictionary-filters">
+          <label for="dictionary-query">検索</label>
+          <input id="dictionary-query" placeholder="Surface・発音で検索" maxlength="200">
+          <div class="dictionary-filter-row">
+            <label for="dictionary-sort">並び順
+              <select id="dictionary-sort"></select>
+            </label>
+            <label for="dictionary-filter-type" id="dictionary-filter-type-label">品詞
+              <select id="dictionary-filter-type">
+                <option value="ALL">すべて</option>
+                <option value="PROPER_NOUN">固有名詞</option>
+                <option value="COMMON_NOUN">普通名詞</option>
+                <option value="VERB">動詞</option>
+                <option value="ADJECTIVE">形容詞</option>
+                <option value="SUFFIX">接尾辞</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <p id="dictionary-count" class="help-text" role="status"></p>
+        <ul id="dictionary-words" class="dictionary-words" aria-label="登録済み単語"></ul>
+      </section>
+
+      <section id="view-dictionary-management" class="screen" aria-labelledby="dictionary-management-title" hidden>
+        <button type="button" id="dictionary-management-back" class="back-button">← 辞書</button>
+        <h2 id="dictionary-management-title" tabindex="-1">辞書管理</h2>
+        <div class="dictionary-management">
+          <h3>インポート</h3>
+          <p class="help-text">Outputフォルダから辞書ファイルを選択します。</p>
+          <label class="field-stack" for="dictionary-import-file">ファイルを選択
+            <select id="dictionary-import-file"></select>
+          </label>
+          <button type="button" id="dictionary-import-open" class="item-link dictionary-import-open">内容を確認</button>
+          <p id="dictionary-import-message" class="help-text dictionary-import-message" role="status" aria-live="polite" tabindex="-1" hidden></p>
+        </div>
+        <div class="dictionary-management">
+          <h3>エクスポート</h3>
+          <p class="help-text">Outputフォルダに保存します。</p>
+          <div class="dictionary-export-actions">
+            <button type="button" id="dictionary-export-native">ZIPバックアップ（日本語・英語）</button>
+            <button type="button" id="dictionary-export-voicevox">VOICEVOX JSON（日本語）</button>
+          </div>
+          <p id="dictionary-export-message" class="help-text" role="status" aria-live="polite" tabindex="-1" hidden></p>
+        </div>
+      </section>
+
+      <section id="view-dictionary-import-review" class="screen" aria-labelledby="dictionary-import-review-title" hidden>
+        <button type="button" id="dictionary-import-back" class="back-button">← 辞書管理</button>
+        <h2 id="dictionary-import-review-title" tabindex="-1">取り込み内容</h2>
+        <p id="dictionary-import-source" class="help-text"></p>
+        <p id="dictionary-import-summary" class="help-text" role="status" aria-live="polite"></p>
+        <div class="section-top dictionary-import-toolbar">
+          <button type="button" class="item-link" id="dictionary-import-clear">すべて解除</button>
+        </div>
+        <ul id="dictionary-import-entries" class="dictionary-import-entries" aria-label="取り込み候補"></ul>
+        <p id="dictionary-import-review-message" class="dictionary-save-error" role="alert" tabindex="-1" hidden></p>
+        <button type="button" id="dictionary-import-commit" class="primary-button full-button">選択した単語を取り込む</button>
+      </section>
+
+      <section id="view-dictionary-entry" class="screen" aria-labelledby="dictionary-entry-title" hidden>
+        <button type="button" id="dictionary-entry-back" class="back-button">← 辞書</button>
+        <h2 id="dictionary-entry-title" tabindex="-1">単語を編集</h2>
+        <div id="dictionary-entry-tabs" class="dictionary-tabs" role="group" aria-label="追加する単語の言語" hidden>
+          <button type="button" id="dictionary-entry-ja" aria-pressed="true">日本語</button>
+          <button type="button" id="dictionary-entry-en" aria-pressed="false">English</button>
+        </div>
+        <form id="dictionary-entry-form" class="field-stack">
+          <label for="dictionary-surface">Surface</label>
+          <input id="dictionary-surface" maxlength="2000" required>
+          <button type="button" id="dictionary-generate" class="item-link">Surfaceから発音を生成</button>
+          <label>Pronunciation</label>
+          <div class="dictionary-edit-pron">
+            <p id="dictionary-pron-value"></p>
+            <button type="button" class="item-link" id="dictionary-pron-open">編集</button>
+          </div>
+          <div id="dictionary-ja-fields" class="field-stack">
+            <label for="dictionary-word-type">品詞</label>
+            <select id="dictionary-word-type">
+              <option value="PROPER_NOUN">固有名詞</option>
+              <option value="COMMON_NOUN">普通名詞</option>
+              <option value="VERB">動詞</option>
+              <option value="ADJECTIVE">形容詞</option>
+              <option value="SUFFIX">接尾辞</option>
+            </select>
+            <label for="dictionary-priority">優先度</label>
+            <input id="dictionary-priority" type="number" min="0" max="10" value="5">
+          </div>
+          <div id="dictionary-duplicate" class="dictionary-duplicate" role="alert" tabindex="-1" hidden>
+            <strong id="dictionary-duplicate-title"></strong>
+            <p id="dictionary-duplicate-description"></p>
+            <button type="button" class="item-link" id="dictionary-duplicate-view">登録済みの単語を見る</button>
+          </div>
+          <p id="dictionary-save-error" class="dictionary-save-error" role="alert" tabindex="-1" hidden></p>
+          <button type="submit" class="primary-button full-button">保存</button>
+          <button type="button" id="dictionary-delete" class="danger-button">この単語を削除</button>
+        </form>
+      </section>
+
+      <section id="view-dictionary-pron" class="screen" aria-labelledby="dictionary-pron-title" hidden>
+        <button type="button" id="dictionary-pron-back" class="back-button">← 単語編集</button>
+        <h2 id="dictionary-pron-title" tabindex="-1">発音編集</h2>
+        <p id="dictionary-pron-context" class="pronunciation-caption"></p>
+        <form id="dictionary-pron-form" class="field-stack">
+          <label for="dictionary-pron-text">Pronunciation</label>
+          <textarea id="dictionary-pron-text" rows="4" maxlength="2000"
+            autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+          <div class="pronunciation-assists" id="dictionary-pron-assists" role="group" aria-label="辞書発音入力アシスト">
+            <button type="button" data-dictionary-insert="'" aria-label="アクセント記号を挿入">'</button>
+            <button type="button" data-dictionary-insert="[" aria-label="上昇記号を挿入">[</button>
+            <button type="button" data-dictionary-insert="]" aria-label="下降記号を挿入">]</button>
+            <button type="button" data-dictionary-insert=" " aria-label="半角スペースを挿入">空白</button>
+            <button type="button" data-dictionary-backspace aria-label="バックスペース">⌫</button>
+          </div>
+          <p id="dictionary-pron-error" class="dictionary-pron-error" role="alert" tabindex="-1" hidden></p>
+          <div class="pronunciation-actions">
+            <button type="button" id="dictionary-preview">▶ Preview</button>
+            <button type="submit" class="primary-button">反映</button>
+          </div>
+          <div class="pronunciation-actions-secondary">
+            <button type="button" id="dictionary-pron-reset">リセット</button>
+            <button type="button" id="dictionary-pron-cancel">キャンセル</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="view-session" class="screen" aria-labelledby="session-title" hidden>
+        <button type="button" id="session-back" class="back-button">← 戻る</button>
+        <div class="screen-heading settings-screen-heading">
+          <h2 id="session-title" tabindex="-1">設定</h2>
+          <button type="button" id="reset-settings">設定値を初期化</button>
+        </div>
+        <form id="common-settings-form" class="setting-section" novalidate>
+          <div class="synthesis-settings-group">
+            <h3>音声生成</h3>
+            <div class="setting-two-columns">
+              <label for="common-style">Style
+                <select id="common-style" required></select>
+              </label>
+              <label for="common-speed">Speed
+                <input id="common-speed" type="number" inputmode="decimal" min="0" step="0.01" required>
+              </label>
+            </div>
+          </div>
+          <div class="sampling-settings-group">
+            <h3>サンプリング</h3>
+            <div class="setting-two-columns">
+              <label for="common-top-k">Top K
+                <input id="common-top-k" type="number" min="1" max="100" step="1" required>
+              </label>
+              <label for="common-top-p">Top P
+                <input id="common-top-p" type="number" inputmode="decimal" min="0" max="1" step="any" required>
+              </label>
+              <label for="common-temperature">Temperature
+                <input id="common-temperature" type="number" inputmode="decimal" min="0" max="1" step="any" required>
+              </label>
+            </div>
+          </div>
+          <p id="common-settings-error" class="field-error" role="alert" hidden></p>
+          <p id="common-settings-status" class="settings-status" role="status" aria-live="polite" hidden></p>
+        </form>
+        <form id="default-takes-form" class="setting-section" novalidate>
+          <label for="default-takes">標準Take数</label>
+          <input id="default-takes" type="number" min="1" max="100" step="1" required>
+          <p id="default-takes-error" class="field-error" role="alert" hidden></p>
+          <p id="default-takes-status" class="settings-status" role="status" aria-live="polite" hidden></p>
+        </form>
+        <form id="output-settings-form" class="setting-section output-settings-section" novalidate hidden>
+          <h3>出力</h3>
+          <label for="output-dir">保存先
+            <input id="output-dir" type="text" autocomplete="off" autocapitalize="off"
+              spellcheck="false" required>
+          </label>
+          <div class="output-template-header">
+            <label for="output-template">ファイル名</label>
+            <details class="output-template-help">
+              <summary>使える変数</summary>
+              <p>{caption} {style} {YYYYMMDDHHmm} {ss}（年月日時分秒）</p>
+            </details>
+          </div>
+          <input id="output-template" type="text" maxlength="1024" autocomplete="off"
+            autocapitalize="off" spellcheck="false" required>
+          <div class="output-preview" aria-live="polite">
+            <span>プレビュー</span>
+            <output id="output-filename-preview" for="output-template output-format"></output>
+          </div>
+          <div class="setting-two-columns">
+            <label for="output-format">形式
+              <select id="output-format" required></select>
+            </label>
+            <label for="output-encoding"><span id="output-encoding-label">エンコード</span>
+              <select id="output-encoding" required></select>
+            </label>
+          </div>
+          <p id="output-ffmpeg-note" class="help-text" hidden>MP3にはサーバー側のFFmpegが必要です。</p>
+          <p class="field-title">付随ファイル</p>
+          <div class="output-sidecars">
+            <label class="check-row" for="output-text"><input type="checkbox" id="output-text">TXT</label>
+            <label class="check-row" for="output-lab"><input type="checkbox" id="output-lab">LAB</label>
+          </div>
+          <p id="output-lab-note" class="help-text" hidden>日英混在のLABは、ONにしてからTakeを生成してください。</p>
+          <p id="output-settings-error" class="field-error" role="alert" hidden></p>
+          <p id="output-settings-status" class="settings-status" role="status" aria-live="polite" hidden></p>
+        </form>
+        <div class="setting-section">
+          <p class="field-title">Webサーバー</p>
+          <p class="help-text"><a id="server-version" href="https://github.com/sayosomi/voiceger-editor" target="_blank" rel="noopener noreferrer">Voiceger Editor Web</a></p>
+        </div>
+        <p class="voice-credit">音源：<a href="https://zunko.jp/con_ongen_kiyaku.html" target="_blank" rel="noopener noreferrer">Voiceger:ずんだもん(TTS)</a></p>
+        <div class="danger-zone">
+          <p class="help-text">作業を終了すると、Batchと未保存のTakeは消えます。保存済み音声は残ります。</p>
+          <button type="button" id="close-session" class="danger-button">作業を終了</button>
+        </div>
+      </section>
+      <audio id="phone-player" controls preload="none" hidden aria-label="音声を再生"></audio>
+    </main>
+  </div>
+</body>
+</html>

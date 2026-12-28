@@ -266,7 +266,8 @@ def output_file(name: str):
 TERMS_HINT = (
     "Voicegerずんだもん音源利用規約への同意が記録されていません。"
     "規約 https://zunko.jp/con_ongen_kiyaku.html を読み、同意する場合は "
-    "Voicegerの仮想環境で `voiceger-editor --accept-voiceger-terms` を実行してから、"
+    "初回セットアップ（setup）をもう一度実行するか、Voicegerの仮想環境で "
+    "`python editor.py --accept-voiceger-terms` を実行してから、"
     "このUIを再起動してください。"
 )
 
